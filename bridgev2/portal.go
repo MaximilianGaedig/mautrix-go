@@ -1232,6 +1232,34 @@ func (portal *Portal) checkMessageContentCaps(caps *event.RoomFeatures, content 
 		if caps.LocationMessage.Reject() {
 			return ErrLocationMessagesNotAllowed
 		}
+	case event.MsgUnstableGallery:
+		// A connector that can send a gallery as one message declares it with a File entry for
+		// the gallery msgtype. Its Caption field covers the gallery's own body, and every item
+		// is then checked against the features of its own type.
+		feat, ok := caps.File[event.MsgUnstableGallery]
+		if !ok {
+			return ErrUnsupportedMessageType
+		}
+		items := content.GetGalleryItems()
+		if len(items) == 0 {
+			return fmt.Errorf("%w: gallery has no items", ErrUnsupportedMessageType)
+		}
+		if content.Body != "" && feat.Caption.Reject() {
+			return ErrCaptionsNotAllowed
+		}
+		for _, item := range items {
+			if item == nil {
+				return fmt.Errorf("%w: gallery has an empty item", ErrUnsupportedMessageType)
+			}
+			switch item.MsgType {
+			case event.MsgImage, event.MsgAudio, event.MsgVideo, event.MsgFile:
+			default:
+				return fmt.Errorf("%w %s in a gallery", ErrUnsupportedMessageType, item.MsgType)
+			}
+			if err := portal.checkMessageContentCaps(caps, item); err != nil {
+				return err
+			}
+		}
 	case event.MsgImage, event.MsgAudio, event.MsgVideo, event.MsgFile, event.CapMsgSticker:
 		capMsgType := content.GetCapMsgType()
 		feat, ok := caps.File[capMsgType]
