@@ -153,6 +153,22 @@ type MessageEventContent struct {
 	MSC4391BotCommand *MSC4391BotCommandInput `json:"org.matrix.msc4391.command,omitempty"`
 }
 
+// GetGalleryItems returns the items of a MSC4274 gallery message (msgtype [MsgUnstableGallery]),
+// with each item's MsgType set from its itemtype. Items of the unstable form are listed under
+// "itemtypes" and carry their type in "itemtype"; the stable form uses "items".
+func (content *MessageEventContent) GetGalleryItems() []*MessageEventContent {
+	items := content.UnstableGalleryItems
+	if len(items) == 0 {
+		items = content.GalleryItems
+	}
+	for _, item := range items {
+		if item != nil && item.MsgType == "" {
+			item.MsgType = item.UnstableGalleryItemType
+		}
+	}
+	return items
+}
+
 func (content *MessageEventContent) GetCapMsgType() CapabilityMsgType {
 	switch content.MsgType {
 	case CapMsgSticker:
